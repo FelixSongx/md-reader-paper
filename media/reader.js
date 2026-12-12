@@ -180,6 +180,7 @@
   // widthMode 'fit': fill the window, leaving room for the TOC.
   // A number: fixed page width in mm (manual mode via −/+).
   const state = vscode.getState() || {};
+  function saveState() { vscode.setState(state); }
   let widthMode = (typeof state.width === 'number' &&
     state.width >= 140 && state.width <= 1000) ? state.width : 'fit';
 
@@ -223,7 +224,8 @@
       wLabel.textContent = widthMode + 'mm';
       checkTocVisibility();
     }
-    vscode.setState({ width: widthMode });
+    state.width = widthMode;
+    saveState();
   }
 
   function changeWidth(delta) {
@@ -256,4 +258,32 @@
     else checkTocVisibility();
   });
   applyWidth();
+
+  // ---- Refresh button: re-read the file from disk via the extension host.
+  // Scroll position is kept in webview state so the re-rendered page
+  // (the webview HTML is fully replaced) lands back where you were. ----
+  if (typeof state.scrollY === 'number' && state.scrollY > 0) {
+    const y = state.scrollY;
+    setTimeout(function () { window.scrollTo(0, y); }, 0);
+  }
+  let scrollSaveTimer = null;
+  document.addEventListener('scroll', function () {
+    if (scrollSaveTimer) return;
+    scrollSaveTimer = setTimeout(function () {
+      scrollSaveTimer = null;
+      state.scrollY = window.scrollY;
+      saveState();
+    }, 200);
+  }, { passive: true });
+
+  const refreshBtn = document.createElement('button');
+  refreshBtn.className = 'refresh-btn';
+  refreshBtn.title = '刷新（重新读取文件）';
+  refreshBtn.textContent = '⟳';
+  refreshBtn.addEventListener('click', function () {
+    state.scrollY = window.scrollY;
+    saveState();
+    vscode.postMessage({ type: 'refresh' });
+  });
+  document.body.appendChild(refreshBtn);
 })();

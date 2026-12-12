@@ -216,6 +216,8 @@ class MdReaderEditorProvider {
         if (/^https?:\/\//i.test(msg.url)) {
           vscode.env.openExternal(vscode.Uri.parse(msg.url));
         }
+      } else if (msg && msg.type === 'refresh') {
+        update();
       }
     });
 
