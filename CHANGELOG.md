@@ -1,5 +1,10 @@
 # Change Log
 
+## 1.0.6
+
+- Add a manual refresh button (re-reads the file from disk); scroll position is preserved across refreshes and auto re-renders.
+- Description updated: the page now fits the window width instead of a fixed A4 width.
+
 ## 1.0.5
 
 - Inline code in dark mode shows colored text only (no pill background).

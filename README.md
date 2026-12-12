@@ -1,6 +1,6 @@
 # MD Reader
 
-A PDF-like **read-only** Markdown reader for VS Code: A4 paper layout, `**bold**` rendered in pink, `inline code` as pink pills, teal sub-headings, and KaTeX math support.
+A PDF-like **read-only** Markdown reader for VS Code: paper-style page that fits your window (width adjustable), `**bold**` rendered in pink, `inline code` as pink pills, teal sub-headings, and KaTeX math support.
 
 ## Usage
 
@@ -17,7 +17,7 @@ To make MD Reader the default for Markdown files, add to your settings:
 
 ## Features
 
-- A4 paper page with shadow, like a printed PDF
+- Paper page with shadow, like a printed PDF — fills the window by default, width adjustable
 - `**bold**` → pink, headings h3+ → teal
 - Inline code as pink pills, clean tables with gray headers
 - KaTeX math: inline `\( ... \)` and block `\[ ... \]`
