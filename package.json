@@ -2,7 +2,7 @@
   "name": "md-reader",
   "displayName": "MD Reader Paper",
   "description": "PDF-like read-only Markdown reader: paper-style page that fits your window, pink bold, teal headings, KaTeX math.",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "publisher": "Yongli",
   "author": {
     "name": "Felix Song",

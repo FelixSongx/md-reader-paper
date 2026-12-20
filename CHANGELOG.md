@@ -1,5 +1,9 @@
 # Change Log
 
+## 1.0.7
+
+- Show local images referenced by relative paths: the document's directory and workspace folders are added to the webview resource roots and `<img>` sources are rewritten to webview URIs (URL-encoded names like `pic%20one.png` are decoded first). Images outside every resource root (e.g. `../img.png` in a single-file window) are inlined as base64 data URIs so they still render. Remote and `data:` images are untouched.
+
 ## 1.0.6
 
 - Add a manual refresh button (re-reads the file from disk); scroll position is preserved across refreshes and auto re-renders.
