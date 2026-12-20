@@ -1,4 +1,6 @@
 const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
 const { marked } = require('marked');
 const katex = require('katex');
 
@@ -121,6 +123,49 @@ function renderMarkdown(text) {
   }
 }
 
+// Rewrite relative <img> sources so the webview can load them:
+// - files under a resource root (document dir or a workspace folder) become
+//   webview URIs;
+// - files outside every root (e.g. `../img.png` in a single-file window) are
+//   embedded as base64 data URIs, which the CSP's `img-src data:` allows.
+// marked may already have URL-encoded the src (e.g. `<pic one.png>` becomes
+// `pic%20one.png`), so decode first and fall back to the raw form on disk.
+const IMAGE_MIME = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+const MAX_EMBED_BYTES = 20 * 1024 * 1024; // don't inline absurdly large files
+
+function isUnder(p, root) {
+  const rel = path.relative(root, p);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function fixImageSources(html, webview, docDir, roots) {
+  return html.replace(/(<img\b[^>]*?\bsrc=")([^"]*)(")/gi, (match, pre, src, post) => {
+    if (/^(https?|data|blob):/i.test(src)) return match;
+    let rel = src;
+    try { rel = decodeURIComponent(src); } catch (e) { /* keep raw src */ }
+    let abs = path.resolve(docDir, rel);
+    if (!fs.existsSync(abs)) {
+      const raw = path.resolve(docDir, src);
+      if (fs.existsSync(raw)) abs = raw;
+    }
+    if (fs.existsSync(abs) && !roots.some(root => isUnder(abs, root))) {
+      // Outside every resource root: inline the file as a data URI
+      const mime = IMAGE_MIME[path.extname(abs).toLowerCase()];
+      try {
+        if (mime && fs.statSync(abs).size <= MAX_EMBED_BYTES) {
+          const b64 = fs.readFileSync(abs).toString('base64');
+          return pre + `data:${mime};base64,${b64}` + post;
+        }
+      } catch (e) { /* fall through to webview URI */ }
+    }
+    return pre + webview.asWebviewUri(vscode.Uri.file(abs)).toString() + post;
+  });
+}
+
 function getNonce() {
   let text = '';
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -180,10 +225,15 @@ class MdReaderEditorProvider {
 
   async resolveCustomEditor(document, webviewPanel) {
     const mediaRoot = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+    const docDir = vscode.Uri.joinPath(document.uri, '..');
+    const workspaceRoots = (vscode.workspace.workspaceFolders || [])
+      .map(f => f.uri);
     webviewPanel.webview.options = {
       enableScripts: true,
-      localResourceRoots: [mediaRoot],
+      // media/: CSS/JS/fonts; docDir + workspace folders: document images
+      localResourceRoots: [mediaRoot, docDir, ...workspaceRoots],
     };
+    const resourceRoots = [docDir, ...workspaceRoots].map(u => u.fsPath);
 
     const fileName = document.uri.path.split('/').pop() || 'Markdown';
 
@@ -199,7 +249,7 @@ class MdReaderEditorProvider {
       webviewPanel.webview.html = getHtml(
         webviewPanel.webview,
         mediaRoot,
-        renderMarkdown(text),
+        fixImageSources(renderMarkdown(text), webviewPanel.webview, docDir.fsPath, resourceRoots),
         fileName
       );
     };
